@@ -24,12 +24,38 @@
         </form>
       </section>
 
-      <!-- Layout cu Feed-ul in stanga si Analytics pe margine (dreapta) -->
+
       <div v-else class="main-layout">
-        <!-- COLOANA STÂNGA: Formular + Feed -->
+
         <div class="left-column">
           <form @submit.prevent="createNewPost" class="card form composer">
             <textarea v-model="composer.content" rows="3" placeholder="Share something..."></textarea>
+
+
+            <div class="funnyfy-bar">
+              <button
+                type="button"
+                class="funnyfy-btn"
+                :disabled="funnyLoading || !composer.content.trim()"
+                @click="makeItFunnier"
+              >
+                <span v-if="funnyLoading" class="spinner"></span>
+                <span>{{ funnyLoading ? 'Making it funnier...' : '✨ Make It Funnier' }}</span>
+              </button>
+
+              <button
+                v-if="previousContent"
+                type="button"
+                class="undo-btn"
+                :disabled="funnyLoading"
+                @click="undoFunny"
+              >
+                Undo
+              </button>
+
+              <span v-if="funnyToast" class="funny-toast">{{ funnyToast }}</span>
+              <span v-if="funnyError" class="funny-error">{{ funnyError }}</span>
+            </div>
             
             <div class="media-upload-box">
               <input type="file" accept="image/*,video/*" @change="handleFileUpload" />
@@ -134,7 +160,7 @@
           </section>
         </div>
 
-        <!-- COLOANA DREAPTA: Cardul Analytics -->
+
         <aside class="right-column">
           <div v-if="analyticsData" class="card analytics-card">
             <h2 style="margin-top: 0; margin-bottom: 1rem; font-size: 1.25rem;">📊 Analytics Overview</h2>
@@ -199,6 +225,11 @@ const error = ref('')
 const authForm = reactive({ username: '', email: '', password: '', usernameOrEmail: '' })
 const composer = reactive({ content: '', imageUrl: '' })
 
+const funnyLoading = ref(false)
+const funnyToast = ref('')
+const funnyError = ref('')
+const previousContent = ref('')
+
 const uploadedMediaUrl = ref('')
 const uploadStatus = ref('')
 const uploadStatusColor = ref('gray')
@@ -222,6 +253,54 @@ async function bootstrap() {
   } catch (e) {
     user.value = null
     analyticsData.value = null
+  }
+}
+
+async function makeItFunnier() {
+  const currentText = composer.content ? composer.content.trim() : ''
+  if (!currentText) return
+
+  funnyLoading.value = true
+  funnyError.value = ''
+  funnyToast.value = ''
+  previousContent.value = composer.content
+
+  try {
+    const response = await fetch('http://localhost:8080/api/funnyfy', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include',
+      body: JSON.stringify({ text: currentText })
+    })
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Could not rewrite post right now.')
+    }
+
+    if (data.funnyText) {
+      composer.content = data.funnyText
+      funnyToast.value = 'Your post just got funnier 😄'
+      setTimeout(() => {
+        funnyToast.value = ''
+      }, 4000)
+    }
+  } catch (err) {
+    funnyError.value = err.message || 'Local AI server is unavailable.'
+  } finally {
+    funnyLoading.value = false
+  }
+}
+
+function undoFunny() {
+  if (previousContent.value) {
+    composer.content = previousContent.value
+    previousContent.value = ''
+    funnyToast.value = ''
+    funnyError.value = ''
   }
 }
 
@@ -374,7 +453,6 @@ async function createNewPost() {
       mediaUrl: media || null
     })
     
-    // Adăugăm postarea nouă la începutul listei pentru afișare instantă pe ecran
     const newPostObj = {
       ...(created || {}),
       id: created?.id || Date.now().toString(),
@@ -393,8 +471,10 @@ async function createNewPost() {
     composer.imageUrl = ''
     uploadedMediaUrl.value = ''
     uploadStatus.value = ''
+    previousContent.value = ''
+    funnyToast.value = ''
+    funnyError.value = ''
     
-    // Actualizăm doar Analytics în fundal, fără a reîncărca feed-ul complet (să nu mai dispară postarea noua)
     await loadAnalytics()
   } catch (err) {
     console.error('Eroare la crearea postarii:', err)
@@ -496,6 +576,75 @@ async function logout() {
   border: 1px solid #d1d5db;
 }
 
+.funnyfy-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.funnyfy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #8b5cf6 !important;
+  color: #fff;
+  border: none;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.funnyfy-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.undo-btn {
+  background: #e5e7eb !important;
+  color: #374151 !important;
+  border: none;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.funny-toast {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #10b981;
+  background: #ecfdf5;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+}
+
+.funny-error {
+  font-size: 0.85rem;
+  color: #ef4444;
+  background: #fef2f2;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .media-upload-box {
   display: flex;
   align-items: center;
@@ -594,7 +743,6 @@ async function logout() {
   margin-bottom: 0.75rem;
 }
 
-/* Restabilit la dimensiunea initiala de 300px */
 .post img {
   margin-top: 0.75rem;
   width: 100%;
