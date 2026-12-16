@@ -32,6 +32,7 @@ dependencies {
     implementation("org.hibernate.orm:hibernate-community-dialects:6.6.1.Final")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.5.0")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-amqp")
     runtimeOnly("org.xerial:sqlite-jdbc:3.46.1.3")
     runtimeOnly("org.postgresql:postgresql")
 

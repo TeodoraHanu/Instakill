@@ -12,6 +12,11 @@ spring:
     driver-class-name: org.postgresql.Driver
     username: instakill
     password: instakill_password
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
   jpa:
     hibernate:
       ddl-auto: update
@@ -49,3 +54,7 @@ local:
   llm:
     url: ${LOCAL_LLM_URL:http://localhost:12345/v1/chat/completions}
     model: ${LOCAL_LLM_MODEL:google/gemma-3-270m}
+
+rabbitmq:
+  queue:
+    like-events: like_events
